@@ -3,17 +3,21 @@ import SwiftUI
 struct SettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Convert selection")
+            Text("How to convert")
                 .font(.headline)
             Text(
                 """
-                Select text in any app, then use the system Services shortcut.
+                Select text, then right-click and choose Convert Keyboard Layout \
+                (or use the Services keyboard shortcut if you assigned one).
 
-                Enable it once: System Settings → Keyboard → Keyboard Shortcuts → Services \
-                → Text → Convert Keyboard Layout. Assign ⌃⌥H (or another shortcut).
+                Optional shortcut: System Settings → Keyboard → Keyboard Shortcuts → Services \
+                → Text → Convert Keyboard Layout → assign ⌃⌥H (or another chord).
 
-                Launch HebFix at least once so the service registers. Launch at Login keeps \
-                it available after restart.
+                When the front app has no Services support, copy the text, choose \
+                Convert Clipboard from the HebFix menu-bar icon, then paste.
+
+                Never approve System & App Protection Override. HebFix does not need \
+                Accessibility or Input Monitoring.
                 """
             )
             .font(.callout)

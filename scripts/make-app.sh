@@ -69,6 +69,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
                 <string>public.utf8-plain-text</string>
                 <string>NSStringPboardType</string>
             </array>
+            <key>NSRequiredContext</key>
+            <dict/>
         </dict>
     </array>
 </dict>

@@ -2,7 +2,7 @@ import AppKit
 import HebFixCore
 
 /// NSServices provider: receives selected text from the system, converts layout, writes it back.
-/// Invoked from System Settings → Keyboard Shortcuts → Services (no Accessibility required).
+/// Invoked via right-click / Services menu or a user-assigned Services shortcut (no Accessibility).
 final class KeyboardLayoutService: NSObject {
     @objc func convertKeyboardLayout(
         _ pboard: NSPasteboard,
@@ -20,10 +20,9 @@ final class KeyboardLayoutService: NSObject {
         }
         pboard.clearContents()
         pboard.setString(conversion.text, forType: .string)
-        InputSourceSwitcher.select(conversion.direction.target)
     }
 
-    /// Converts the general pasteboard string in place (menu-bar convenience; no Accessibility).
+    /// Converts the general pasteboard string in place (menu-bar fallback when Services unavailable).
     @MainActor
     func convertClipboard() {
         let pasteboard = NSPasteboard.general
@@ -35,6 +34,5 @@ final class KeyboardLayoutService: NSObject {
         }
         pasteboard.clearContents()
         pasteboard.setString(conversion.text, forType: .string)
-        InputSourceSwitcher.select(conversion.direction.target)
     }
 }
