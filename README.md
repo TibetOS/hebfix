@@ -1,79 +1,95 @@
 # HebFix
 
-A free, open-source macOS menu-bar app that fixes text typed in the wrong keyboard layout.
-Typed `akuo` when you meant `שלום`, or `יקךךם` when you meant `hello`? Select it, right-click
-**Convert Keyboard Layout** (or your Services shortcut), and HebFix converts it in place.
+A free, open-source macOS menu-bar app that fixes text typed in the wrong keyboard layout
+(US/ABC English ↔ Hebrew) **without switching your input language**.
+
+Typed `akuo` when you meant `שלום`? **Double-tap Shift** to fix the last word in place.
+Select text and press **⌃⌥H** (or **Convert Selection** in the menu) to convert a selection.
 
 ## What it does
 
-- Converts the selected text in apps that support macOS **Services**, **by physical key position**
-  between US QWERTY and the Israeli standard Hebrew layout (SI-1452), including punctuation and
-  final letters (ך ם ן ף ץ).
-- Picks the direction automatically: mostly Latin letters → Hebrew, mostly Hebrew letters → English.
-  On a tie, the last letter decides. Text without letters is left alone.
-- Keeps digits, spaces, newlines and any other unmapped characters as they are.
-- Does **not** change your keyboard input source after convert — you stay on whatever layout you
-  already had.
-- Lives in the menu bar only (no Dock icon): **Convert Clipboard**, Settings…, Launch at Login, Quit.
-- Uses Services for in-place conversion — **no Accessibility**, no Input Monitoring, and never
-  approve **System & App Protection Override** (it is not required and must not be used).
+- **Double-tap Shift** — converts the last typed word in place (backspace + Unicode retype).
+  If the current word is non-empty, that word is used; otherwise the previous word.
+  Double-tap Shift again immediately to undo.
+- **Convert Selection** — global shortcut (default <kbd>⌃⌥H</kbd>, changeable in Settings) or
+  the menu item. Reads/writes selected text via Accessibility when possible; falls back carefully
+  through the front app’s Edit → Copy/Paste menu items (avoids synthetic ⌘C, which some terminals
+  type as a stray “c”).
+- **Services bonus** — right-click → **Convert Keyboard Layout** still works without the global
+  tap (macOS Services). Assign a Services shortcut in System Settings if you like.
+- **Mixed text** — majority-script direction detection (existing HebFixCore behavior).
+- Does **not** change the active keyboard input source before or after conversion.
+- Menu bar only (no Dock icon): Convert Selection, Enable/Pause, Settings…, Launch at Login, Quit.
+
+## Privacy (honest)
+
+HebFix needs **Accessibility** (and possibly **Input Monitoring**) because it:
+
+1. Listens to key-up/down to remember the **physical keys** of the current word, and
+2. Uses Accessibility to replace **selected text** in place.
+
+The keystroke buffer lives **in RAM only**. It is cleared on mouse click, app switch, Enter, and
+Escape. Nothing is written to disk. There is **no network**, **no telemetry**, and **no logging of
+typed text**. Secure text fields (`AXSecureTextField` / Secure Event Input) and apps on the
+exclusion list (Terminal, iTerm2, Ghostty, 1Password, Keychain Access, Bitwarden by default) are
+skipped.
+
+## Setup
+
+1. Build and open `HebFix.app` (see below).
+2. On first launch, HebFix shows an onboarding window. Click **Open Accessibility Settings** and
+   enable HebFix under **System Settings → Privacy & Security → Accessibility**.
+3. On macOS 27 (and similar builds), adding a non-designated app may present
+   **System & App Protection Override**. You chose this architecture; grant it yourself if you want
+   the in-place features. HebFix will not approve any prompt for you.
+4. If the listen-only event tap cannot start, also enable HebFix under
+   **Privacy & Security → Input Monitoring** (onboarding links there when needed).
+5. Optional: **Launch at Login** from the menu.
+
+### Signing and TCC
+
+`scripts/make-app.sh` signs with your Apple Development identity (resolved by certificate hash when
+the name is ambiguous in Keychain — `galtibet@gmail.com (NXVYDJC69A)`) so Accessibility/Input
+Monitoring can bind to the certificate across rebuilds. Override with `CODESIGN_IDENTITY=…` if
+needed. If signing fails (keychain prompt, missing identity), the script falls back to **ad-hoc**
+signing.
+
+After an ad-hoc rebuild, macOS may forget the grant. Reset and re-add:
+
+```sh
+tccutil reset Accessibility com.tibetos.hebfix
+# then open System Settings → Privacy & Security → Accessibility and enable HebFix again
+```
+
+To keep a stable identity later, use a persistent Apple Development (or Developer ID) certificate
+in Keychain and set `CODESIGN_IDENTITY` when running `make-app.sh`.
 
 ## Build and install
 
-Requires macOS 13+ and Xcode or the Swift 5.9+ toolchain.
+Requires macOS 13+ and Xcode / Swift 5.9+.
 
 ```sh
-swift build                      # debug build
-swift test                       # conversion and detection tests
-scripts/make-app.sh              # release build wrapped as ./HebFix.app
+swift test                 # pure logic tests (no GUI / no event posting)
+scripts/make-app.sh        # release build → ./HebFix.app
 cp -R HebFix.app /Applications/
 open /Applications/HebFix.app
 ```
 
-`swift run HebFix` works for development too. Launch at Login and Services registration need the `.app`.
+Bundle id: `com.tibetos.hebfix`. `LSUIElement` is true (menu bar only).
 
-## How to use
+## Settings
 
-1. Launch **HebFix.app** once so macOS registers the service (`NSUpdateDynamicServices` / `pbs`
-   refresh). After that, **Convert Keyboard Layout** should appear under Services / in the
-   contextual menu for selected text (enabled by default).
-2. **In place (preferred):** select text → right-click → **Convert Keyboard Layout**, or use a
-   Services keyboard shortcut if you assigned one.
-3. **Optional shortcut:** System Settings → Keyboard → Keyboard Shortcuts → Services → Text →
-   **Convert Keyboard Layout** → assign <kbd>⌃⌥H</kbd> (Control-Option-H), or another chord.
-   The shortcut is the one you assign there — HebFix does not install its own global hotkey.
-4. **Clipboard fallback:** when the front app has no Services support, copy the text (<kbd>⌘C</kbd>),
-   choose **Convert Clipboard** from the HebFix menu-bar icon, then paste (<kbd>⌘V</kbd>).
+- **Convert Selection shortcut** — recorder for the global hotkey (default ⌃⌥H).
+- **Excluded apps** — editable list of bundle IDs (defaults cover common terminals and password managers).
+- Short privacy explanation and Services reminder.
 
-**Launch at Login** (in the HebFix menu) keeps the app running so the service stays available after
-restart.
+## Credits
 
-### Honest limitations
+Architecture inspired by these MIT-licensed open-source macOS layout fixers (no source copied):
 
-Services work in apps that implement the Services menu (most Cocoa apps). Some Electron apps, games,
-and terminals may not offer the item — use **Convert Clipboard** there (copy → Convert Clipboard →
-paste).
-
-The app is not notarized (the build script signs it ad hoc). If macOS blocks it on first launch,
-**right-click HebFix.app → Open** and confirm. On macOS 15 and later, use
-**System Settings → Privacy & Security → Open Anyway** instead.
-
-## Menu bar
-
-- **Convert Clipboard** — converts the current clipboard string in place (fallback when Services
-  are unavailable).
-- **Settings…** — short reminder of right-click / Services shortcut / clipboard fallback, and that
-  System & App Protection Override must never be approved.
-- **Launch at Login** — registers or unregisters via `SMAppService` (requires the `.app` bundle).
-
-## Layout notes
-
-- The mapping follows SI-1452 (macOS "Hebrew – PC"): `q→/`, `w→'`, `` `→; ``, `'→,`, `,→ת`,
-  `.→ץ`, `/→.`, `;→ף`. The bracket pairs `[] () {} <>` are mirrored, as on the real layout.
-- Apple's default "Hebrew" layout differs on three keys (`׳` on W, `״` on Shift-', `₪` on Shift-7).
-  HebFix understands those too when converting to English.
-- Uppercase Latin letters (Caps Lock) map to the same Hebrew letters. Hebrew has no case, so a round
-  trip comes back lowercase.
+- [Perekluk](https://github.com/abaskalov/perekluk) (MIT, © 2025 abaskalov)
+- [RuSwitcher](https://github.com/Rashns/RuSwitcher) (MIT, © 2025 Rashns)
+- [lang-switcher](https://github.com/romansokolov/lang-switcher) (MIT, © 2026 Roman Sokolov)
 
 ## License
 
@@ -83,33 +99,20 @@ The app is not notarized (the build script signs it ad hoc). If macOS blocks it 
 
 ## בעברית
 
-כתבתם `akuo` במקום "שלום", או `יקךךם` במקום "hello"? מסמנים את הטקסט, לוחצים ימין על
-**Convert Keyboard Layout** (או על קיצור ה־Services אם הגדרתם), ו-HebFix מתקן אותו במקום.
+כתבתם `akuo` במקום "שלום"? לוחצים **Shift פעמיים** — HebFix מתקן את המילה האחרונה במקום.
+מסמנים טקסט ולוחצים **⌃⌥H** (או **Convert Selection** בתפריט) כדי להמיר בחירה.
 
-- HebFix ממיר לפי המיקום הפיזי של המקשים, בין QWERTY אמריקאי לפריסה העברית התקנית (ת״י 1452),
-  כולל סימני פיסוק ואותיות סופיות.
-- הכיוון נקבע אוטומטית: טקסט שרובו באותיות לטיניות הופך לעברית, וטקסט שרובו בעברית הופך לאנגלית.
-  אחרי ההמרה שפת המקלדת **לא** מתחלפת — נשארים על מה שהיה.
-- ההמרה במקום עוברת דרך **Services** של macOS — בלי הרשאת נגישות, בלי Input Monitoring, ובלי לאשר
-  **System & App Protection Override** (לא נדרש ואסור להשתמש בו).
+- **לא מחליפים** את שפת המקלדת — רק את הטקסט.
+- נדרשת הרשאת **נגישות** (ולפעמים **Input Monitoring**): האפליקציה זוכרת במחשבה (ב־RAM בלבד)
+  את המקשים הפיזיים של המילה הנוכחית, ומשתמשת ב־Accessibility כדי להחליף טקסט מסומן.
+  הבאפר נמחק בלחיצת עכבר / החלפת אפליקציה / Enter / Escape. אין כתיבה לדיסק, אין רשת,
+  אין טלמטריה, ואין לוג של מה שהקלדתם. שדות סיסמה ואפליקציות ברשימת החריגות (טרמינל,
+  מנהלי סיסמאות וכו') לא מטופלים.
+- ב־macOS 27 הוספת אפליקציה לא־מיועדת עלולה להציג **System & App Protection Override** —
+  זו בחירת הארכיטקטורה שלכם; מאשרים לבד אם רוצים את הפיצ'רים האלה.
+- **Services:** עדיין אפשר קליק ימין → **Convert Keyboard Layout** בלי ה־tap הגלובלי.
 
-**התקנה:** מריצים `scripts/make-app.sh` ומעתיקים את `HebFix.app` לתיקיית Applications. האפליקציה
-לא עברה נוטריזציה, אז אם macOS חוסם אותה בפתיחה הראשונה: קליק ימני עליה ← Open. ב-macOS 15 ומעלה:
-הגדרות המערכת ← פרטיות ואבטחה ← Open Anyway.
-
-**איך משתמשים:**
-
-1. מריצים את HebFix פעם אחת כדי ש־macOS ירשום את ה־service (אחרי זה הפריט אמור להופיע בתפריט
-   Services / בקליק ימני).
-2. **במקום:** מסמנים טקסט ← קליק ימני ← **Convert Keyboard Layout**, או קיצור Services אם הגדרתם.
-3. **קיצור אופציונלי:** הגדרות המערכת ← מקלדת ← Keyboard Shortcuts ← Services ← Text ←
-   **Convert Keyboard Layout** ← מקצים למשל <kbd>⌃⌥H</kbd>. HebFix לא מתקין קיצור גלובלי משלו.
-4. **גיבוי דרך לוח:** באפליקציות בלי Services — מעתיקים (<kbd>⌘C</kbd>), בוחרים
-   **Convert Clipboard** מאייקון HebFix בשורת התפריט, ואז מדביקים (<kbd>⌘V</kbd>).
-
-**Launch at Login** בתפריט HebFix משאיר את האפליקציה זמינה אחרי הפעלה מחדש.
-
-**מגבלות:** Services עובדים באפליקציות שתומכות בהם (רוב אפליקציות Cocoa). בחלק מ־Electron,
-משחקים וטרמינלים הפריט לא יופיע — שם משתמשים ב־**Convert Clipboard**.
+**התקנה:** `scripts/make-app.sh` ואז להעתיק את `HebFix.app` ל־Applications. אחרי פתיחה —
+להפעיל ב־הגדרות המערכת ← פרטיות ואבטחה ← נגישות.
 
 </div>
