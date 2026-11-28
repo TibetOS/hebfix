@@ -2,23 +2,18 @@ import AppKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private lazy var converter = SelectionConverter()
-    private lazy var hotKeyModel = HotKeyModel { [weak self] in self?.converter.run() }
-    private lazy var settingsWindow = SettingsWindowController(model: hotKeyModel)
-    private lazy var convertItem = menuItem("Convert Selection", action: #selector(convertSelection))
+    private let service = KeyboardLayoutService()
+    private lazy var settingsWindow = SettingsWindowController()
     private lazy var launchAtLoginItem = menuItem("Launch at Login", action: #selector(toggleLaunchAtLogin))
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.servicesProvider = service
+        NSUpdateDynamicServices()
         statusItem = makeStatusItem()
-        hotKeyModel.activate()
-        if !AccessibilityPermission.isGranted {
-            AccessibilityPermission.showAlert()
-        }
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        convertItem.title = "Convert Selection (\(hotKeyModel.hotKey.displayString))"
         launchAtLoginItem.state = LaunchAtLogin.isEnabled ? .on : .off
     }
 
@@ -29,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         let quitItem = NSMenuItem(title: "Quit HebFix", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let items = [
-            convertItem,
+            menuItem("Convert Clipboard", action: #selector(convertClipboard)),
             .separator(),
             menuItem("Settings…", action: #selector(openSettings), key: ","),
             launchAtLoginItem,
@@ -49,8 +44,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    @objc private func convertSelection() {
-        converter.run()
+    @objc private func convertClipboard() {
+        service.convertClipboard()
     }
 
     @objc private func openSettings() {
